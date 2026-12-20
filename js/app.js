@@ -2,7 +2,7 @@
 import {
   auth, db, GRADE_KEYS, gradeOf, STATUS, esc, toast, fmtDate, tsMs, wait,
   ensureUserDoc, checkAdmin, claimTicket, finalizeClaim, openModal, openAuthModal
-} from "./common.js";
+} from "./common.js?v=4";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, doc, onSnapshot, query, where, getDoc, updateDoc, serverTimestamp
@@ -91,7 +91,7 @@ onAuthStateChanged(auth, async user => {
   state.userData = null; state.pending = []; state.items = []; state.coinLogs = []; state.admin = false;
   if (user) {
     try { await ensureUserDoc(user); } catch (e) { console.error(e); }
-    subs.user = onSnapshot(doc(db, "users", user.uid), s => { state.userData = s.data() || null; renderHeader(); if (state.view === "inventory") renderInventory(); });
+    subs.user = onSnapshot(doc(db, "users", user.uid), s => { state.userData = s.data() || null; renderHeader(); if (state.view === "inventory") renderInventory(); if (state.view === "board") renderBoard(); });
     subs.pending = onSnapshot(
       query(collection(db, "claims"), where("uid", "==", user.uid), where("status", "==", "pending")),
       s => { state.pending = s.docs.map(d => ({ id: d.id, ...d.data() })); renderPendingBanner(); if (state.view === "board") renderBoard(); }
@@ -181,11 +181,15 @@ function renderBoard() {
   const banner = state.assets[k.id]?.boardImage;
   const accent = esc(k.accentColor || "#d7263d");
   const canDraw = k.status === "open" && remaining > 0;
+  const price = Math.max(0, Number(k.price) || 0);
+  const myCoins = state.userData?.coins || 0;
   const myPending = otherPending();
 
   let cta;
   if (myPending.length) cta = `<button class="btn btn-primary btn-lg" type="button" data-act="resume">뜯지 않은 쿠지 이어서 개봉하기</button>`;
-  else if (canDraw) cta = `<button class="btn btn-primary btn-lg" type="button" data-nav="box">쿠지 뽑기</button>
+  else if (canDraw && state.user && myCoins < price) cta = `<button class="btn btn-dark btn-lg" type="button" disabled>코인 부족 (1회 ${price.toLocaleString()}코인)</button>
+    <span class="muted small">보유 ${myCoins.toLocaleString()}코인 · 코인은 관리자에게 지급받을 수 있습니다.</span>`;
+  else if (canDraw) cta = `<button class="btn btn-primary btn-lg" type="button" data-nav="box">쿠지 뽑기 · ${price.toLocaleString()}코인</button>
     ${state.user ? "" : `<span class="muted small">쿠지를 뽑으려면 로그인이 필요합니다.</span>`}`;
   else cta = `<button class="btn btn-dark btn-lg" type="button" disabled>${remaining <= 0 ? "완판되었습니다" : (STATUS[k.status] || "판매 중지")}</button>`;
 
@@ -198,6 +202,7 @@ function renderBoard() {
     <div class="bt-info">
       <span class="status-badge st-${k.status}">${STATUS[k.status] || ""}</span>
       <div class="bt-stats">
+        <span>1회 <b class="price">${price.toLocaleString()}</b>코인</span>
         <span>전체 <b>${total}</b></span>
         <span>남은 쿠지 <b class="hl">${remaining}</b></span>
         <span>판매 <b>${sold}</b></span>
@@ -302,6 +307,7 @@ function syncPapers() {
   }
   inner.style.setProperty("--pw", paperSize(want.length) + "px");
   $("#box-count").textContent = want.length;
+  $("#box-price").textContent = (Math.max(0, Number(k.price) || 0)).toLocaleString();
 
   let closed = inner.querySelector(".box-closed");
   const msg = want.length === 0 ? "통 안에 남은 쿠지가 없습니다." : (k.status !== "open" ? `현재 ${STATUS[k.status] || "판매 중지"} 상태입니다.` : "");
@@ -319,6 +325,8 @@ async function pickPaper(n, el) {
   if (!state.user) { toast("로그인 후 쿠지를 뽑을 수 있습니다."); openAuthModal(); return; }
   if (otherPending().length) { toast("아직 뜯지 않은 쿠지가 있습니다. 먼저 개봉해 주세요."); return; }
   if (state.kuji?.status !== "open") { toast("지금은 쿠지를 뽑을 수 없습니다.", "error"); return; }
+  const price = Math.max(0, Number(state.kuji?.price) || 0);
+  if ((state.userData?.coins || 0) < price) { toast(`코인이 부족합니다. (1회 ${price.toLocaleString()}코인)`, "error"); return; }
 
   state.busy = true;
   const inner = $("#box-inner");
@@ -382,7 +390,7 @@ function flyOut(el) {
 
 /* ================= 3. 쿠지 뜯기 ================= */
 // 실제 쿠지권처럼 오른쪽 화살표 부분을 잡고 왼쪽으로 넘기면, 찢어진 테두리 안쪽의 결과 면이 나온다.
-const tear = { p: 0, dragging: false, done: false, startX: 0, startP: 0, moved: false };
+const tear = { p: 0, target: 0, dragging: false, done: false, nudging: false, startX: 0, startP: 0, moved: false };
 const ticket = $("#ticket");
 const cover = $("#tk-cover");
 
@@ -404,8 +412,8 @@ function starPolygon(points = 14, inner = 0.8) {
   return `polygon(${a.join(",")})`;
 }
 // 찢어진 종이 테두리 모양
-function raggedPolygon(rand) {
-  const pts = [], step = 2.6, j = (m = 3) => (rand() * m).toFixed(2);
+function raggedPolygon(rand, scale = 1) {
+  const pts = [], step = 2.6, j = (m = 3) => (rand() * m * scale).toFixed(2);
   for (let x = 0; x <= 100; x += step) pts.push(`${x.toFixed(1)}% ${j()}%`);
   for (let y = 0; y <= 100; y += step * 0.8) pts.push(`${(100 - j(3.6)).toString()}% ${y.toFixed(1)}%`);
   for (let x = 100; x >= 0; x -= step) pts.push(`${x.toFixed(1)}% ${(100 - j()).toString()}%`);
@@ -426,7 +434,8 @@ $("#tkc-burst").style.clipPath = starPolygon();
 
 function startTear(d) {
   state.draw = d;
-  tear.p = 0; tear.done = false; tear.dragging = false;
+  tear.p = 0; tear.target = 0; tear.done = false; tear.dragging = false; tear.nudging = false;
+  ticket.querySelectorAll(".tk-crumb").forEach(c => c.remove());
   const tint = TINTS.includes((d.tint || "").trim()) ? d.tint.trim() : TINTS[hashStr(d.cid) % TINTS.length];
   ticket.className = "tk";
   ticket.style.setProperty("--tk", tint);
@@ -441,9 +450,12 @@ function startTear(d) {
   $("#tkc-name").textContent = (state.kujis.find(x => x.id === d.kid) || state.kuji || {}).name || "";
   $("#tkc-store").textContent = store;
   $("#tkc-no").textContent = "No." + String(Number(d.n) + 1).padStart(4, "0");
+  const tkKuji = state.kujis.find(x => x.id === d.kid) || state.kuji || {};
+  $("#tkc-price").textContent = `1회 ${(Math.max(0, Number(tkKuji.price) || 0)).toLocaleString()}코인`;
   $("#tkc-bars").style.background = barcode(rs);
   $("#tkc-digits").textContent = "4 " + digits(6) + " " + digits(6);
   $("#tk-tear").style.clipPath = raggedPolygon(rs);
+  cover.style.setProperty("--rag", raggedPolygon(rs, 0.45)); // 찢기 시작하면 겉면 가장자리도 거칠어짐
   $("#tki-code").textContent = store + "-" + digits(10);
   $("#tki-band").innerHTML = `<div class="tki-wait">끝까지 넘기면<br>결과가 나타납니다</div>`;
 
@@ -453,34 +465,104 @@ function startTear(d) {
   go("draw");
 }
 
-function setTear(p) {
-  if (tear.done) return;
-  tear.p = Math.max(tear.p, Math.min(100, p));
-  if (tear.p >= 88) tear.p = 100;
+/* ----- 거칠게 뜯기: 손가락을 그대로 따라가지 않고 '드득' 하며 한 칸씩 걸려 넘어간다 ----- */
+let actx = null;
+let soundOn = true;
+try { soundOn = localStorage.getItem("kujiSound") !== "off"; } catch {}
+function renderSoundBtn() { $("#btn-sound").textContent = soundOn ? "소리 켜짐" : "소리 꺼짐"; }
+$("#btn-sound").onclick = () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem("kujiSound", soundOn ? "on" : "off"); } catch {}
+  renderSoundBtn();
+};
+renderSoundBtn();
+
+// 판지 찢는 소리 (파일 없이 브라우저에서 합성)
+function crackle(strength = 1) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const dur = (0.045 + Math.random() * 0.05) * strength;
+    const n = Math.floor(actx.sampleRate * dur);
+    const buf = actx.createBuffer(1, n, actx.sampleRate);
+    const d = buf.getChannelData(0);
+    let hold = 0;
+    for (let i = 0; i < n; i++) {
+      if (Math.random() < 0.04) hold = Math.random() * 2 - 1; // 섬유가 끊기는 딱딱 소리
+      const env = Math.pow(1 - i / n, 1.6);
+      d[i] = ((Math.random() * 2 - 1) * 0.45 + hold * 0.75) * env;
+      hold *= 0.92;
+    }
+    const src = actx.createBufferSource(); src.buffer = buf;
+    const bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 900 + Math.random() * 1500; bp.Q.value = 0.8;
+    const g = actx.createGain(); g.gain.value = Math.min(0.9, 0.35 * strength);
+    src.connect(bp).connect(g).connect(actx.destination);
+    src.start();
+  } catch {}
+}
+
+// 찢어질 때 튀는 판지 부스러기
+function crumbs(count, atEnd = false) {
+  const w = ticket.offsetWidth, h = ticket.offsetHeight;
+  const ang = Math.min(90, tear.p * 1.78) * Math.PI / 180;
+  const x = atEnd ? w * 0.5 : w * Math.cos(ang); // 지금 찢어지고 있는 지점
+  const colors = [getComputedStyle(ticket).getPropertyValue("--tk").trim() || "#b8a56a", "#ece4d3", "#d9cdb4", "#c9a87c"];
+  for (let i = 0; i < count; i++) {
+    const c = document.createElement("i");
+    c.className = "tk-crumb";
+    const top = Math.random() < 0.5;
+    const s = 2 + Math.random() * 4;
+    c.style.cssText = `left:${x + (Math.random() - 0.5) * (atEnd ? w * 0.9 : 18)}px;top:${atEnd ? Math.random() * h : (top ? 10 : h - 22)}px;width:${s}px;height:${s * (0.5 + Math.random())}px;background:${colors[i % colors.length]}`;
+    ticket.appendChild(c);
+    const dx = (Math.random() - 0.5) * 70, dy = 40 + Math.random() * 110;
+    c.animate([
+      { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+      { transform: `translate(${dx * 0.4}px,${-10 - Math.random() * 20}px) rotate(${Math.random() * 200}deg)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${dx}px,${dy}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }
+    ], { duration: 650 + Math.random() * 400, easing: "cubic-bezier(.3,.1,.7,1)" }).finished.then(() => c.remove());
+  }
+}
+
+// 한 칸 찢기: 종이가 툭 걸리며 넘어가고, 떨리고, 소리와 진동
+function tick() {
+  const step = 4 + Math.random() * 5;
+  tear.p = Math.min(100, tear.p + step);
+  if (tear.p >= 90) tear.p = 100;
+  ticket.classList.add("tearing");
   cover.style.setProperty("--p", tear.p.toFixed(1));
+  cover.style.setProperty("--jx", ((Math.random() - 0.5) * 4).toFixed(1) + "px");
+  cover.style.setProperty("--jy", ((Math.random() - 0.5) * 3).toFixed(1) + "px");
+  cover.style.setProperty("--jr", ((Math.random() - 0.5) * 2.4).toFixed(2) + "deg");
   cover.setAttribute("aria-valuenow", String(Math.round(tear.p)));
   $("#tear-bar").style.width = tear.p + "%";
+  crackle(1 + Math.random() * 0.5);
+  crumbs(2 + Math.floor(Math.random() * 3));
+  try { navigator.vibrate?.(12); } catch {}
   if (tear.p >= 100) completeTear();
 }
 
 cover.addEventListener("pointerdown", e => {
   if (tear.done || !state.draw) return;
   tear.dragging = true; tear.moved = false;
-  tear.startX = e.clientX; tear.startP = tear.p;
+  tear.startX = e.clientX; tear.startP = tear.p; tear.target = tear.p;
   ticket.classList.add("dragging");
   cover.setPointerCapture(e.pointerId);
 });
 cover.addEventListener("pointermove", e => {
-  if (!tear.dragging) return;
+  if (!tear.dragging || tear.done) return;
   const dx = tear.startX - e.clientX; // 왼쪽으로 끌수록 넘어감
   if (Math.abs(dx) > 5) tear.moved = true;
-  setTear(tear.startP + Math.max(0, dx) / (ticket.offsetWidth * 0.85) * 100);
+  // 판지라서 손가락보다 덜 따라오고(저항), 일정 거리마다 한 칸씩 툭 찢어짐
+  tear.target = Math.max(tear.target, tear.startP + Math.max(0, dx) / (ticket.offsetWidth * 0.85) * 100 * 0.85);
+  let guard = 0;
+  while (!tear.done && tear.target - tear.p >= 6 && guard++ < 3) tick();
 });
 const endDrag = () => {
   if (!tear.dragging) return;
   tear.dragging = false;
   ticket.classList.remove("dragging");
-  if (!tear.moved) nudgeTear(); // 탭할 때마다 조금씩 넘어감
+  if (!tear.moved) nudgeTear(); // 탭하면 드드득 하고 조금 찢어짐
 };
 cover.addEventListener("pointerup", endDrag);
 cover.addEventListener("pointercancel", () => { tear.dragging = false; ticket.classList.remove("dragging"); });
@@ -489,22 +571,27 @@ cover.addEventListener("keydown", e => {
 });
 
 function nudgeTear() {
-  if (tear.done) return;
-  const from = tear.p, to = Math.min(100, from + 22), t0 = performance.now();
-  ticket.classList.add("dragging");
-  const step = now => {
-    const k = Math.min(1, (now - t0) / 200);
-    setTear(from + (to - from) * k);
-    if (k < 1 && !tear.done) requestAnimationFrame(step);
-    else ticket.classList.remove("dragging");
+  if (tear.done || tear.nudging) return;
+  tear.nudging = true;
+  let n = 0;
+  const run = () => {
+    if (tear.done || n++ >= 3) { tear.nudging = false; return; }
+    tick();
+    setTimeout(run, 70 + Math.random() * 60);
   };
-  requestAnimationFrame(step);
+  run();
 }
 
 async function completeTear() {
   if (tear.done) return;
   tear.done = true;
   ticket.classList.remove("dragging");
+  // 마지막은 한 번에 확 뜯겨 나감
+  crackle(2.6);
+  setTimeout(() => crackle(2), 90);
+  setTimeout(() => crackle(1.4), 170);
+  crumbs(18, true);
+  try { navigator.vibrate?.([20, 30, 40]); } catch {}
   ticket.classList.add("peeled");
   $("#draw-guide").textContent = "개봉 중...";
   await revealResult();

@@ -110,8 +110,8 @@ export async function checkAdmin(uid) {
   catch { return false; }
 }
 
-/* ---------- 쿠지 뽑기 (1단계: 종이 확보) ----------
-   종이 번호를 확보만 하고 결과는 읽지 않는다. 결과(티켓 문서)는 이 단계가 끝난 뒤
+/* ---------- 쿠지 뽑기 (1단계: 코인으로 구매 + 종이 확보) ----------
+   쿠지 1회 가격만큼 코인을 차감하고 종이 번호를 확보한다. 결과는 읽지 않는다. 결과(티켓 문서)는 이 단계가 끝난 뒤
    본인에게만 읽기가 허용된다. 같은 종이를 동시에 고르면 한 명만 성공한다. */
 export class KujiError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -121,13 +121,19 @@ export async function claimTicket(kid, n, uid, userName, kujiName) {
   const kref = doc(db, "kujis", kid);
   const cid = `${kid}_${n}`;
   const cref = doc(db, "claims", cid);
+  const uref = doc(db, "users", uid);
   await runTransaction(db, async tx => {
     const ks = await tx.get(kref);
     if (!ks.exists()) throw new KujiError("not-found", "쿠지를 찾을 수 없습니다.");
+    const us = await tx.get(uref);
+    if (!us.exists()) throw new KujiError("no-user", "사용자 정보를 찾을 수 없습니다. 다시 로그인해 주세요.");
     const k = ks.data();
+    const price = Math.max(0, Number(k.price) || 0);
+    const coins = Number(us.data().coins) || 0;
     if (k.status !== "open") throw new KujiError("closed", "지금은 쿠지를 뽑을 수 없습니다.");
     if ((k.drawn || {})[n] !== undefined) throw new KujiError("taken", "방금 다른 분이 뽑은 종이입니다. 다른 종이를 골라주세요.");
     if (Number(n) >= k.totalTickets || (k.remaining || 0) <= 0) throw new KujiError("empty", "남은 쿠지가 없습니다.");
+    if (coins < price) throw new KujiError("coins", `코인이 부족합니다. (1회 ${price.toLocaleString()}코인, 보유 ${coins.toLocaleString()}코인)`);
     tx.update(kref,
       new FieldPath("drawn", n), uid,
       "remaining", k.remaining - 1,
@@ -137,8 +143,15 @@ export async function claimTicket(kid, n, uid, userName, kujiName) {
     );
     tx.set(cref, {
       uid, userName: String(userName || "").slice(0, 30), kujiId: kid, kujiName: String(kujiName || "").slice(0, 60),
-      ticket: n, status: "pending", createdAt: serverTimestamp()
+      ticket: n, price, status: "pending", createdAt: serverTimestamp()
     });
+    if (price > 0) {
+      tx.update(uref, { coins: coins - price, lastClaim: cid, updatedAt: serverTimestamp() });
+      tx.set(doc(db, "users", uid, "coinLogs", cid + "_buy"), {
+        amount: -price, reason: `쿠지 구매${kujiName ? " - " + String(kujiName).slice(0, 60) : ""} No.${Number(n) + 1}`,
+        kujiId: kid, createdAt: serverTimestamp()
+      });
+    }
   });
   return cid;
 }

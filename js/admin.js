@@ -2,7 +2,7 @@
 import {
   auth, db, GRADES, GRADE_KEYS, gradeOf, STATUS, VOID, esc, toast, fmtDate, tsMs,
   resizeImage, shuffle, checkAdmin, finalizeClaim, openModal, openAuthModal
-} from "./common.js";
+} from "./common.js?v=4";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, doc, onSnapshot, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
@@ -129,7 +129,7 @@ document.addEventListener("click", e => {
 async function createKuji() {
   await guard(async () => {
     const ref = await addDoc(collection(db, "kujis"), {
-      name: "새 쿠지", description: "", status: "draft", accentColor: "#d7263d", targetTotal: 80,
+      name: "새 쿠지", description: "", status: "draft", accentColor: "#d7263d", targetTotal: 80, price: 100,
       ticketsGenerated: false, totalTickets: 0, remaining: 0, sold: 0, drawn: {},
       createdAt: serverTimestamp(), updatedAt: serverTimestamp()
     });
@@ -164,7 +164,7 @@ function renderEditorHead() {
   if (!k || !h) return;
   const qty = st.prizes.reduce((a, p) => a + (p.quantity || 0), 0);
   h.innerHTML = `<div class="ed-head"><h2>${esc(k.name)}</h2><span class="status-badge st-${k.status}">${STATUS[k.status]}</span>
-    <span class="muted small">${k.ticketsGenerated ? `전체 ${(k.sold || 0) + (k.remaining || 0)} · 남은 ${k.remaining || 0} · 판매 ${k.sold || 0}` : `상품 수량 합계 ${qty}장 · 쿠지 통 미생성`}</span>
+    <span class="muted small">1회 ${(Number(k.price) || 0).toLocaleString()}코인 · ${k.ticketsGenerated ? `전체 ${(k.sold || 0) + (k.remaining || 0)} · 남은 ${k.remaining || 0} · 판매 ${k.sold || 0}` : `상품 수량 합계 ${qty}장 · 쿠지 통 미생성`}</span>
     <a class="btn btn-ghost btn-sm" href="./?k=${k.id}" target="_blank" rel="noopener">사이트에서 보기</a></div>`;
 }
 function renderSub() {
@@ -188,6 +188,10 @@ function renderInfo() {
         ${Object.entries(STATUS).map(([v, t]) => `<option value="${v}"${k.status === v ? " selected" : ""}>${t}</option>`).join("")}
       </select>
       <small class="muted">판매 중으로 바꾸려면 먼저 재고 관리에서 쿠지 통을 만들어야 합니다.</small>
+    </label>
+    <label>1회 가격 (코인)
+      <input class="input" type="number" name="price" min="0" step="1" required value="${Number(k.price) || 0}">
+      <small class="muted">사용자가 쿠지 1장을 뽑을 때 차감되는 코인입니다.</small>
     </label>
     <label>목표 전체 수량
       <input class="input" type="number" name="targetTotal" min="0" value="${k.targetTotal || 0}">
@@ -226,7 +230,7 @@ function renderInfo() {
       if (status === "draft" && cur.ticketsGenerated && (cur.sold || 0) > 0) throw new Error("판매가 시작된 쿠지는 준비 중으로 되돌릴 수 없습니다.");
       await updateDoc(kref(k.id), {
         name: f.name.value.trim() || "이름 없음", description: f.description.value.trim(),
-        status, accentColor: f.accentColor.value, targetTotal: Math.max(0, parseInt(f.targetTotal.value, 10) || 0),
+        status, price: Math.max(0, parseInt(f.price.value, 10) || 0), accentColor: f.accentColor.value, targetTotal: Math.max(0, parseInt(f.targetTotal.value, 10) || 0),
         updatedAt: serverTimestamp()
       });
     }, "저장했습니다.");
@@ -249,7 +253,7 @@ async function duplicateKuji(k) {
   await guard(async () => {
     const ref = await addDoc(collection(db, "kujis"), {
       name: k.name + " (복제)", description: k.description || "", status: "draft",
-      accentColor: k.accentColor || "#d7263d", targetTotal: k.targetTotal || 0,
+      accentColor: k.accentColor || "#d7263d", targetTotal: k.targetTotal || 0, price: Number(k.price) || 0,
       ticketsGenerated: false, totalTickets: 0, remaining: 0, sold: 0, drawn: {},
       createdAt: serverTimestamp(), updatedAt: serverTimestamp()
     });

@@ -9,7 +9,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const $ = (s, r = document) => r.querySelector(s);
-const TINTS = ["#ffffff", "#fff3cc", "#fde2e2", "#e2eefc", "#e3f4e1", "#f0e5fa"];
+// 실제 쿠지권 색상 (통 안의 종이 색 = 뽑은 쿠지권 색)
+const TINTS = ["#b8a56a", "#1f6fc6", "#6a2d93", "#c8364b", "#2b8c62"];
 
 const state = {
   user: null, userData: null, admin: false,
@@ -176,7 +177,7 @@ function renderBoard() {
   if (!k) { el.innerHTML = `<div class="empty">진행 중인 쿠지가 없습니다.</div>`; return; }
   const { sold, remaining, total, pending } = boardNumbers();
   const banner = state.assets[k.id]?.boardImage;
-  const pct = total ? Math.round(sold / total * 100) : 0;
+  const accent = esc(k.accentColor || "#d7263d");
   const canDraw = k.status === "open" && remaining > 0;
   const myPending = otherPending();
 
@@ -187,61 +188,62 @@ function renderBoard() {
   else cta = `<button class="btn btn-dark btn-lg" type="button" disabled>${remaining <= 0 ? "완판되었습니다" : (STATUS[k.status] || "판매 중지")}</button>`;
 
   const groups = GRADE_KEYS.map(g => ({
-    g, items: state.prizes.filter(p => p.grade === g).sort((a, b) => (a.order || 0) - (b.order || 0))
-  })).filter(x => x.items.length && x.items.some(p => (p.quantity || 0) > 0));
+    g, items: state.prizes.filter(p => p.grade === g && (p.quantity || 0) > 0).sort((a, b) => (a.order || 0) - (b.order || 0))
+  })).filter(x => x.items.length);
 
   el.innerHTML = `
-  <article class="board" style="--accent:${esc(k.accentColor || "#d7263d")}">
-    ${banner ? `<div class="board-banner"><img src="${banner}" alt=""></div>` : ""}
-    <div class="board-head">
-      <div>
-        <h1 class="board-title">${esc(k.name)}</h1>
-        ${k.description ? `<p class="board-desc">${esc(k.description)}</p>` : ""}
-      </div>
+  <div class="board-top" style="--accent:${accent}">
+    <div class="bt-info">
       <span class="status-badge st-${k.status}">${STATUS[k.status] || ""}</span>
+      <div class="bt-stats">
+        <span>전체 <b>${total}</b></span>
+        <span>남은 쿠지 <b class="hl">${remaining}</b></span>
+        <span>판매 <b>${sold}</b></span>
+        <span>개봉 대기 <b>${pending}</b></span>
+      </div>
     </div>
-    <div class="board-stats">
-      <div class="stat"><b>${total}</b><span>전체 쿠지</span></div>
-      <div class="stat highlight"><b>${remaining}</b><span>남은 쿠지</span></div>
-      <div class="stat"><b>${sold}</b><span>판매된 쿠지</span></div>
-      <div class="stat"><b>${pending}</b><span>개봉 대기</span></div>
-    </div>
-    <div class="progress" title="소진율 ${pct}%"><span style="width:${pct}%"></span></div>
-    <div class="board-cta">${cta}</div>
-    ${pending ? `<p class="board-note">개봉 대기 중인 쿠지는 개봉이 끝나면 등급별 남은 수량에 반영됩니다.</p>` : ""}
-    <div class="grade-list">
-      ${groups.map(({ g, items }) => gradeRow(g, items)).join("") || `<div class="empty">등록된 상품이 없습니다.</div>`}
+    <div class="bt-cta">${cta}</div>
+  </div>
+  ${pending ? `<p class="board-note">개봉 대기 중인 쿠지는 개봉이 끝나면 쿠지판에서 탭이 떼어집니다.</p>` : ""}
+  <article class="kboard" style="--accent:${accent}">
+    <div class="kboard-bg"${banner ? ` style="background-image:url('${banner}')"` : ""}></div>
+    <div class="kboard-inner">
+      <header class="kboard-head">
+        <h1 class="kboard-title">${esc(k.name)}</h1>
+        ${k.description ? `<p class="kboard-desc">${esc(k.description)}</p>` : ""}
+      </header>
+      <div class="kboard-grid">
+        ${groups.map(gradeBlock).join("") || `<div class="empty span-all">등록된 상품이 없습니다.</div>`}
+      </div>
     </div>
   </article>`;
   el.querySelector("[data-act=resume]")?.addEventListener("click", () => resumeClaim(myPending[0]));
 }
 
-function gradeRow(g, items) {
-  const gd = gradeOf(g);
+// 실물 쿠지판의 등급 블록: 상품 사진 + 화살표/등급 + "N장" 탭 (당첨될 때마다 큰 숫자부터 떼어짐)
+function gradeBlock({ g, items }) {
   const rem = items.reduce((a, p) => a + (p.remaining || 0), 0);
   const ini = items.reduce((a, p) => a + (p.quantity || 0), 0);
-  const out = rem <= 0;
+  const layout = ini <= 10 ? "v" : (ini <= 20 ? "h" : "h kg-l");
+  const tabs = [];
+  for (let i = ini; i >= 1; i--) tabs.push(`<span class="ktab${i > rem ? " torn" : ""}"><i>${i}</i>장</span>`);
+  const fw = items.length === 1 ? 104 : items.length <= 3 ? 78 : 58;
   return `
-  <section class="grade-row${out ? " soldout" : ""}" style="--gc:${gd.color}">
-    <div class="grade-badge"><b>${g}</b><span>상</span></div>
-    <div class="grade-items">
-      ${items.filter(p => (p.quantity || 0) > 0).map(p => {
-        const so = (p.remaining || 0) <= 0;
-        return `<div class="item${so ? " soldout" : ""}">
-          <div class="item-img">${p.image ? `<img src="${p.image}" alt="" loading="lazy">` : `<span class="ph">${g}</span>`}</div>
-          <div class="item-body">
-            <div class="item-name">${esc(p.name)}</div>
-            ${p.description ? `<div class="item-desc">${esc(p.description)}</div>` : ""}
-            ${p.coins ? `<span class="coin-tag">+${p.coins} 코인</span>` : ""}
-            <div class="item-count">남은 <b>${p.remaining || 0}</b> / ${p.quantity || 0}</div>
-          </div>
-          ${so ? `<span class="soldout-stamp">SOLD OUT</span>` : ""}
-        </div>`;
+  <section class="kg kg-${layout}${layout === "v" && items.length >= 3 ? " kg-wide" : ""}${rem <= 0 ? " soldout" : ""}" style="--fw:${fw}px;--rows:${Math.min(ini, 5)}">
+    <div class="kg-figs">
+      ${items.map(p => {
+        const out = (p.remaining || 0) <= 0;
+        return `<figure class="kg-fig${out ? " out" : ""}" title="${esc(p.description || p.name)}">
+          <div class="kg-img">${p.image ? `<img src="${p.image}" alt="" loading="lazy">` : `<span class="ph">${g}</span>`}
+            ${out ? `<span class="kg-out">SOLD OUT</span>` : ""}</div>
+          <figcaption>${g}상 ${esc(p.name)}${items.length > 1 ? `<em>${p.remaining || 0}/${p.quantity || 0}</em>` : ""}${p.coins ? `<em>+${p.coins}코인</em>` : ""}</figcaption>
+        </figure>`;
       }).join("")}
     </div>
-    <div class="grade-count">
-      ${out ? `<b class="so-text">SOLD OUT</b>` : `<b>${rem}</b>`}
-      <small>남은 수량 / 최초 ${ini}</small>
+    <div class="kg-panel">
+      <div class="kg-label"><span class="kg-arrow" aria-hidden="true"></span><b>${g}</b><small>${rem}/${ini}</small></div>
+      <div class="kg-tabs" aria-label="${g}상 남은 ${rem}장, 최초 ${ini}장">${tabs.join("")}</div>
+      ${rem <= 0 ? `<span class="kg-stamp">SOLD OUT</span>` : ""}
     </div>
   </section>`;
 }
@@ -379,21 +381,73 @@ function flyOut(el) {
 }
 
 /* ================= 3. 쿠지 뜯기 ================= */
-const tear = { p: 0, dragging: false, done: false, startX: 0, moved: false };
-const strip = $("#ticket-strip");
+// 실제 쿠지권처럼 아래 화살표 부분을 잡고 위로 넘기면, 찢어진 테두리 안쪽의 결과 면이 나온다.
+const tear = { p: 0, dragging: false, done: false, startY: 0, startP: 0, moved: false };
 const ticket = $("#ticket");
+const cover = $("#tk-cover");
+
+function hashStr(s) {
+  let h = 2166136261;
+  for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function seeded(seed) {
+  let x = seed || 1;
+  return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; };
+}
+function starPolygon(points = 14, inner = 0.8) {
+  const a = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 ? inner : 1, t = Math.PI * i / points - Math.PI / 2;
+    a.push(`${(50 + 50 * r * Math.cos(t)).toFixed(1)}% ${(50 + 50 * r * Math.sin(t)).toFixed(1)}%`);
+  }
+  return `polygon(${a.join(",")})`;
+}
+// 찢어진 종이 테두리 모양
+function raggedPolygon(rand) {
+  const pts = [], step = 2.6, j = (m = 3) => (rand() * m).toFixed(2);
+  for (let x = 0; x <= 100; x += step) pts.push(`${x.toFixed(1)}% ${j()}%`);
+  for (let y = 0; y <= 100; y += step * 0.8) pts.push(`${(100 - j(3.6)).toString()}% ${y.toFixed(1)}%`);
+  for (let x = 100; x >= 0; x -= step) pts.push(`${x.toFixed(1)}% ${(100 - j()).toString()}%`);
+  for (let y = 100; y >= 0; y -= step * 0.8) pts.push(`${j(3.6)}% ${y.toFixed(1)}%`);
+  return `polygon(${pts.join(",")})`;
+}
+function barcode(rand) {
+  const s = [];
+  let x = 2;
+  while (x < 98) {
+    const w = 0.7 + rand() * 2.4, gap = 0.6 + rand() * 1.8;
+    s.push(`transparent ${x.toFixed(2)}%`, `#111 ${x.toFixed(2)}%`, `#111 ${(x + w).toFixed(2)}%`, `transparent ${(x + w).toFixed(2)}%`);
+    x += w + gap;
+  }
+  return `linear-gradient(90deg, ${s.join(",")})`;
+}
+$("#tkc-burst").style.clipPath = starPolygon();
 
 function startTear(d) {
   state.draw = d;
   tear.p = 0; tear.done = false; tear.dragging = false;
-  ticket.className = "ticket";
-  ticket.style.setProperty("--tint", d.tint || "#fff");
-  strip.style.setProperty("--p", 0);
-  strip.setAttribute("aria-valuenow", "0");
+  const tint = TINTS.includes((d.tint || "").trim()) ? d.tint.trim() : TINTS[hashStr(d.cid) % TINTS.length];
+  ticket.className = "tk";
+  ticket.style.setProperty("--tk", tint);
+  cover.style.setProperty("--p", 0);
+  cover.setAttribute("aria-valuenow", "0");
   $("#tear-bar").style.width = "0%";
-  $("#ticket-inside").innerHTML = "";
-  $("#ticket-no").textContent = "No. " + String(Number(d.n) + 1).padStart(4, "0");
-  $("#draw-guide").textContent = "종이 윗부분의 점선을 따라 왼쪽에서 오른쪽으로 끌어서 뜯어주세요.";
+
+  const rs = seeded(hashStr(d.cid)), rk = seeded(hashStr(d.kid));
+  const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const store = Array.from({ length: 4 }, () => L[Math.floor(rk() * L.length)]).join("");
+  const digits = n => Array.from({ length: n }, () => Math.floor(rs() * 10)).join("");
+  $("#tkc-name").textContent = (state.kujis.find(x => x.id === d.kid) || state.kuji || {}).name || "";
+  $("#tkc-store").textContent = store;
+  $("#tkc-no").textContent = "No." + String(Number(d.n) + 1).padStart(4, "0");
+  $("#tkc-bars").style.background = barcode(rs);
+  $("#tkc-digits").textContent = "4 " + digits(6) + " " + digits(6);
+  $("#tk-tear").style.clipPath = raggedPolygon(rs);
+  $("#tki-code").textContent = store + "-" + digits(10);
+  $("#tki-band").innerHTML = `<div class="tki-wait">끝까지 넘기면<br>결과가 나타납니다</div>`;
+
+  $("#draw-guide").textContent = "아래 화살표를 잡고 위로 끌어올려 쿠지 종이를 넘겨주세요.";
   $("#draw-actions").hidden = false;
   $("#result").hidden = true;
   $("#result").innerHTML = "";
@@ -403,44 +457,47 @@ function startTear(d) {
 function setTear(p) {
   if (tear.done) return;
   tear.p = Math.max(tear.p, Math.min(100, p));
-  if (tear.p >= 96) tear.p = 100;
-  strip.style.setProperty("--p", tear.p.toFixed(1));
-  strip.setAttribute("aria-valuenow", String(Math.round(tear.p)));
+  if (tear.p >= 88) tear.p = 100;
+  cover.style.setProperty("--p", tear.p.toFixed(1));
+  cover.setAttribute("aria-valuenow", String(Math.round(tear.p)));
   $("#tear-bar").style.width = tear.p + "%";
   if (tear.p >= 100) completeTear();
 }
-const relX = e => { const r = strip.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 100; };
 
-strip.addEventListener("pointerdown", e => {
+cover.addEventListener("pointerdown", e => {
   if (tear.done || !state.draw) return;
-  tear.dragging = true; tear.moved = false; tear.startX = e.clientX;
-  strip.setPointerCapture(e.pointerId);
+  tear.dragging = true; tear.moved = false;
+  tear.startY = e.clientY; tear.startP = tear.p;
+  ticket.classList.add("dragging");
+  cover.setPointerCapture(e.pointerId);
 });
-strip.addEventListener("pointermove", e => {
+cover.addEventListener("pointermove", e => {
   if (!tear.dragging) return;
-  if (Math.abs(e.clientX - tear.startX) > 5) tear.moved = true;
-  const rel = relX(e);
-  // 지금까지 뜯은 지점 근처에서 이어서 끌어야만 진행 (한 번에 건너뛰기 방지)
-  if (rel <= tear.p + 22) setTear(rel);
+  const dy = tear.startY - e.clientY;
+  if (Math.abs(dy) > 5) tear.moved = true;
+  setTear(tear.startP + Math.max(0, dy) / (ticket.offsetHeight * 0.85) * 100);
 });
 const endDrag = () => {
   if (!tear.dragging) return;
   tear.dragging = false;
-  if (!tear.moved) nudgeTear(); // 터치(탭)할 때마다 조금씩 뜯김
+  ticket.classList.remove("dragging");
+  if (!tear.moved) nudgeTear(); // 탭할 때마다 조금씩 넘어감
 };
-strip.addEventListener("pointerup", endDrag);
-strip.addEventListener("pointercancel", () => { tear.dragging = false; });
-strip.addEventListener("keydown", e => {
-  if (["ArrowRight", "Enter", " "].includes(e.key)) { e.preventDefault(); nudgeTear(); }
+cover.addEventListener("pointerup", endDrag);
+cover.addEventListener("pointercancel", () => { tear.dragging = false; ticket.classList.remove("dragging"); });
+cover.addEventListener("keydown", e => {
+  if (["ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); nudgeTear(); }
 });
 
 function nudgeTear() {
   if (tear.done) return;
-  const from = tear.p, to = Math.min(100, from + 20), t0 = performance.now();
+  const from = tear.p, to = Math.min(100, from + 22), t0 = performance.now();
+  ticket.classList.add("dragging");
   const step = now => {
-    const k = Math.min(1, (now - t0) / 180);
+    const k = Math.min(1, (now - t0) / 200);
     setTear(from + (to - from) * k);
     if (k < 1 && !tear.done) requestAnimationFrame(step);
+    else ticket.classList.remove("dragging");
   };
   requestAnimationFrame(step);
 }
@@ -448,7 +505,8 @@ function nudgeTear() {
 async function completeTear() {
   if (tear.done) return;
   tear.done = true;
-  ticket.classList.add("torn");
+  ticket.classList.remove("dragging");
+  ticket.classList.add("peeled");
   $("#draw-actions").hidden = true;
   $("#draw-guide").textContent = "개봉 중...";
   await revealResult();
@@ -474,9 +532,10 @@ async function revealResult() {
   if (d.kid === state.kid) await state.prizesReady;
   const p = state.prizeMap[res.prizeId] || res.prize || { name: res.prizeName, grade: res.grade, coins: res.coins };
   const g = gradeOf(res.grade || p.grade);
-  $("#ticket-inside").innerHTML = `
-    <div class="inside-grade" style="--gc:${g.color}"><b>${g.key}</b><span>상</span></div>
-    <div class="inside-name">${esc(p.name || res.prizeName || "")}</div>`;
+  $("#tki-band").style.setProperty("--gc", g.color);
+  $("#tki-band").innerHTML = `
+    <div class="tki-grade"><b>${g.key}</b><small>상</small></div>
+    <div class="tki-prize">${esc(p.name || res.prizeName || "")}</div>`;
   ticket.classList.add("opened");
   $("#draw-guide").textContent = "개봉 완료!";
   await wait(1000);
@@ -529,7 +588,7 @@ function renderPendingBanner() {
 async function resumeClaim(c) {
   if (!c) return;
   if (state.kid !== c.kujiId) selectKuji(c.kujiId);
-  startTear({ cid: c.id, kid: c.kujiId, n: String(c.ticket), tint: "#ffffff" });
+  startTear({ cid: c.id, kid: c.kujiId, n: String(c.ticket), tint: "" });
 }
 
 /* ================= 보관함 ================= */

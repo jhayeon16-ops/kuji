@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>관리자 - 이치방쿠지</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="admin">
+  <header class="site-header">
+    <div class="wrap wide header-inner">
+      <a class="logo" href="admin.html"><span class="logo-mark">KUJI</span><span class="logo-text">관리자</span></a>
+      <nav class="nav" id="admin-nav" hidden>
+        <button class="nav-btn active" type="button" data-tab="kuji">쿠지 관리</button>
+        <button class="nav-btn" type="button" data-tab="claims">당첨 관리</button>
+        <button class="nav-btn" type="button" data-tab="users">사용자·코인</button>
+      </nav>
+      <div class="user-area">
+        <a class="btn btn-ghost btn-sm" href="./">사이트로</a>
+        <button class="btn btn-ghost btn-sm" type="button" id="btn-logout" hidden>로그아웃</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap wide">
+    <div id="gate" class="gate"><div class="empty">확인 중...</div></div>
+
+    <div id="panel" hidden>
+      <section id="tab-kuji" class="tab">
+        <div class="admin-layout">
+          <aside class="admin-side">
+            <button class="btn btn-primary btn-block" type="button" data-act="kuji-new">새 쿠지 만들기</button>
+            <div id="kuji-list" class="kuji-list"></div>
+          </aside>
+          <section id="kuji-editor" class="admin-main"><div class="empty">왼쪽에서 쿠지를 선택하거나 새로 만들어 주세요.</div></section>
+        </div>
+      </section>
+      <section id="tab-claims" class="tab" hidden></section>
+      <section id="tab-users" class="tab" hidden></section>
+    </div>
+  </main>
+
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

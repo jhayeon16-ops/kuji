@@ -51,23 +51,41 @@
 
     <!-- 3. 쿠지 뜯기 + 4. 결과 -->
     <section id="view-draw" class="view" hidden>
-      <p class="draw-guide" id="draw-guide">종이 윗부분의 점선을 따라 왼쪽에서 오른쪽으로 끌어서 뜯어주세요.</p>
+      <p class="draw-guide" id="draw-guide">아래 화살표를 잡고 위로 끌어올려 쿠지 종이를 넘겨주세요.</p>
       <div class="ticket-wrap">
-        <div class="ticket" id="ticket">
-          <div class="ticket-strip" id="ticket-strip" role="slider" aria-label="쿠지 뜯기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
-            <div class="strip-face strip-attached"><span>이쪽부터 뜯어주세요 &rarr;</span></div>
-            <div class="strip-face strip-torn"><span>이쪽부터 뜯어주세요 &rarr;</span></div>
-          </div>
-          <div class="ticket-body">
-            <div class="ticket-inside" id="ticket-inside"></div>
-            <div class="ticket-flap">
-              <div class="flap-front">
-                <div class="flap-logo">KUJI</div>
-                <div class="flap-no" id="ticket-no"></div>
-                <div class="flap-note">끝까지 뜯기 전까지는 결과가 보이지 않습니다</div>
-              </div>
-              <div class="flap-back"></div>
+        <div class="tk" id="ticket">
+          <!-- 안쪽 (개봉 후 보이는 면) -->
+          <div class="tk-base">
+            <div class="tk-tear" id="tk-tear"></div>
+            <div class="tk-inside">
+              <div class="tki-head"><b>점포 수령용</b><span>이 면의 매장 고유 ID를 확인한 뒤 상품을 건네주세요.</span></div>
+              <div class="tki-band" id="tki-band"></div>
+              <div class="tki-note">※ 구매한 매장에서만 유효</div>
+              <div class="tki-code"><span>캠페인<br>넘버</span><b id="tki-code"></b></div>
             </div>
+          </div>
+          <!-- 겉면 (넘기는 종이) -->
+          <div class="tk-cover" id="tk-cover" role="slider" aria-label="쿠지 종이 넘기기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="tkc-front">
+              <div class="tkc-perf"></div>
+              <div class="tkc-side">KUJI SHOP</div>
+              <div class="tkc-main">
+                <div class="tkc-title">이치방쿠지</div>
+                <div class="tkc-name" id="tkc-name"></div>
+                <div class="tkc-row">
+                  <div class="tkc-burst" id="tkc-burst"><small>당첨 확인 코드는</small><b id="tkc-store"></b><small>입니다</small></div>
+                  <div class="tkc-price"><b>1회</b><span id="tkc-no"></span></div>
+                </div>
+                <div class="tkc-barcode"><div class="tkc-bars" id="tkc-bars"></div><span id="tkc-digits"></span></div>
+                <div class="tkc-warn">※ 쿠지권은 그 자리에서 개봉하고 상품과 교환해 주세요.</div>
+              </div>
+              <div class="tkc-grip-row">
+                <span>여기서부터</span>
+                <div class="tkc-grip"><i class="tkc-arrow"></i></div>
+                <span>천천히 넘겨주세요</span>
+              </div>
+            </div>
+            <div class="tkc-back"></div>
           </div>
         </div>
       </div>

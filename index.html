@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>이치방쿠지</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
   <header class="site-header">
@@ -51,7 +51,7 @@
 
     <!-- 3. 쿠지 뜯기 + 4. 결과 -->
     <section id="view-draw" class="view" hidden>
-      <p class="draw-guide" id="draw-guide">아래 화살표를 잡고 위로 끌어올려 쿠지 종이를 넘겨주세요.</p>
+      <p class="draw-guide" id="draw-guide">오른쪽 화살표를 잡고 왼쪽으로 끌어서 쿠지 종이를 넘겨주세요.</p>
       <div class="ticket-wrap">
         <div class="tk" id="ticket">
           <!-- 안쪽 (개봉 후 보이는 면) -->
@@ -79,7 +79,7 @@
                 <div class="tkc-barcode"><div class="tkc-bars" id="tkc-bars"></div><span id="tkc-digits"></span></div>
                 <div class="tkc-warn">※ 쿠지권은 그 자리에서 개봉하고 상품과 교환해 주세요.</div>
               </div>
-              <div class="tkc-grip-row">
+              <div class="tkc-grip-col">
                 <span>여기서부터</span>
                 <div class="tkc-grip"><i class="tkc-arrow"></i></div>
                 <span>천천히 넘겨주세요</span>
@@ -90,9 +90,6 @@
         </div>
       </div>
       <div class="tear-meter"><span id="tear-bar"></span></div>
-      <div class="draw-actions" id="draw-actions">
-        <button class="btn btn-ghost btn-sm" type="button" id="btn-later">나중에 개봉하기</button>
-      </div>
       <div id="result" class="result" hidden></div>
     </section>
 
@@ -102,6 +99,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

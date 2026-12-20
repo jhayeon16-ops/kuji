@@ -27,6 +27,8 @@ let resolvePrizes = null;
 
 /* ================= 공통 화면 ================= */
 function go(view) {
+  // 1인당 한 번에 1장: 지금 뜯는 쿠지를 다 개봉하기 전에는 다른 화면으로 갈 수 없음
+  if (state.draw && view !== "draw") { toast("지금 뜯고 있는 쿠지를 먼저 끝까지 개봉해 주세요."); return; }
   if (view === "box") {
     if (!state.kuji) return;
     const mine = otherPending();
@@ -175,7 +177,7 @@ function renderBoard() {
   const el = $("#board");
   const k = state.kuji;
   if (!k) { el.innerHTML = `<div class="empty">진행 중인 쿠지가 없습니다.</div>`; return; }
-  const { sold, remaining, total, pending } = boardNumbers();
+  const { sold, remaining, total } = boardNumbers();
   const banner = state.assets[k.id]?.boardImage;
   const accent = esc(k.accentColor || "#d7263d");
   const canDraw = k.status === "open" && remaining > 0;
@@ -199,12 +201,10 @@ function renderBoard() {
         <span>전체 <b>${total}</b></span>
         <span>남은 쿠지 <b class="hl">${remaining}</b></span>
         <span>판매 <b>${sold}</b></span>
-        <span>개봉 대기 <b>${pending}</b></span>
       </div>
     </div>
     <div class="bt-cta">${cta}</div>
   </div>
-  ${pending ? `<p class="board-note">개봉 대기 중인 쿠지는 개봉이 끝나면 쿠지판에서 탭이 떼어집니다.</p>` : ""}
   <article class="kboard" style="--accent:${accent}">
     <div class="kboard-bg"${banner ? ` style="background-image:url('${banner}')"` : ""}></div>
     <div class="kboard-inner">
@@ -381,8 +381,8 @@ function flyOut(el) {
 }
 
 /* ================= 3. 쿠지 뜯기 ================= */
-// 실제 쿠지권처럼 아래 화살표 부분을 잡고 위로 넘기면, 찢어진 테두리 안쪽의 결과 면이 나온다.
-const tear = { p: 0, dragging: false, done: false, startY: 0, startP: 0, moved: false };
+// 실제 쿠지권처럼 오른쪽 화살표 부분을 잡고 왼쪽으로 넘기면, 찢어진 테두리 안쪽의 결과 면이 나온다.
+const tear = { p: 0, dragging: false, done: false, startX: 0, startP: 0, moved: false };
 const ticket = $("#ticket");
 const cover = $("#tk-cover");
 
@@ -447,8 +447,7 @@ function startTear(d) {
   $("#tki-code").textContent = store + "-" + digits(10);
   $("#tki-band").innerHTML = `<div class="tki-wait">끝까지 넘기면<br>결과가 나타납니다</div>`;
 
-  $("#draw-guide").textContent = "아래 화살표를 잡고 위로 끌어올려 쿠지 종이를 넘겨주세요.";
-  $("#draw-actions").hidden = false;
+  $("#draw-guide").textContent = "오른쪽 화살표를 잡고 왼쪽으로 끌어서 쿠지 종이를 넘겨주세요.";
   $("#result").hidden = true;
   $("#result").innerHTML = "";
   go("draw");
@@ -467,15 +466,15 @@ function setTear(p) {
 cover.addEventListener("pointerdown", e => {
   if (tear.done || !state.draw) return;
   tear.dragging = true; tear.moved = false;
-  tear.startY = e.clientY; tear.startP = tear.p;
+  tear.startX = e.clientX; tear.startP = tear.p;
   ticket.classList.add("dragging");
   cover.setPointerCapture(e.pointerId);
 });
 cover.addEventListener("pointermove", e => {
   if (!tear.dragging) return;
-  const dy = tear.startY - e.clientY;
-  if (Math.abs(dy) > 5) tear.moved = true;
-  setTear(tear.startP + Math.max(0, dy) / (ticket.offsetHeight * 0.85) * 100);
+  const dx = tear.startX - e.clientX; // 왼쪽으로 끌수록 넘어감
+  if (Math.abs(dx) > 5) tear.moved = true;
+  setTear(tear.startP + Math.max(0, dx) / (ticket.offsetWidth * 0.85) * 100);
 });
 const endDrag = () => {
   if (!tear.dragging) return;
@@ -486,7 +485,7 @@ const endDrag = () => {
 cover.addEventListener("pointerup", endDrag);
 cover.addEventListener("pointercancel", () => { tear.dragging = false; ticket.classList.remove("dragging"); });
 cover.addEventListener("keydown", e => {
-  if (["ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); nudgeTear(); }
+  if (["ArrowLeft", "Enter", " "].includes(e.key)) { e.preventDefault(); nudgeTear(); }
 });
 
 function nudgeTear() {
@@ -507,7 +506,6 @@ async function completeTear() {
   tear.done = true;
   ticket.classList.remove("dragging");
   ticket.classList.add("peeled");
-  $("#draw-actions").hidden = true;
   $("#draw-guide").textContent = "개봉 중...";
   await revealResult();
 }
@@ -565,12 +563,6 @@ function showResult(res, p, g) {
   </div>`;
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-
-$("#btn-later").onclick = () => {
-  state.draw = null;
-  toast("개봉하지 않은 쿠지는 쿠지판에서 이어서 뜯을 수 있습니다.");
-  go("board");
-};
 
 /* ================= 개봉하지 않은 쿠지 이어서 뜯기 ================= */
 function otherPending() {

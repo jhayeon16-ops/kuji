@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>이치방쿠지</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
   <header class="site-header">
@@ -40,7 +40,7 @@
         <button class="btn btn-ghost btn-sm" type="button" data-nav="board">쿠지판으로</button>
         <div class="box-count">통 안의 쿠지 <b id="box-count">0</b>장</div>
       </div>
-      <p class="box-hint">통 안에서 마음에 드는 종이를 하나 골라 눌러주세요.</p>
+      <p class="box-hint">통 안에서 마음에 드는 종이를 하나 골라 눌러주세요. 고르는 순간 <b id="box-price">0</b>코인이 차감됩니다.</p>
       <div class="kuji-box">
         <div class="box-rim">
           <div class="box-inner" id="box-inner"></div>
@@ -51,6 +51,7 @@
 
     <!-- 3. 쿠지 뜯기 + 4. 결과 -->
     <section id="view-draw" class="view" hidden>
+      <button class="sound-btn" type="button" id="btn-sound">소리 켜짐</button>
       <p class="draw-guide" id="draw-guide">오른쪽 화살표를 잡고 왼쪽으로 끌어서 쿠지 종이를 넘겨주세요.</p>
       <div class="ticket-wrap">
         <div class="tk" id="ticket">
@@ -74,7 +75,7 @@
                 <div class="tkc-name" id="tkc-name"></div>
                 <div class="tkc-row">
                   <div class="tkc-burst" id="tkc-burst"><small>당첨 확인 코드는</small><b id="tkc-store"></b><small>입니다</small></div>
-                  <div class="tkc-price"><b>1회</b><span id="tkc-no"></span></div>
+                  <div class="tkc-price"><b id="tkc-price">1회</b><span id="tkc-no"></span></div>
                 </div>
                 <div class="tkc-barcode"><div class="tkc-bars" id="tkc-bars"></div><span id="tkc-digits"></span></div>
                 <div class="tkc-warn">※ 쿠지권은 그 자리에서 개봉하고 상품과 교환해 주세요.</div>
@@ -99,6 +100,6 @@
     </section>
   </main>
 
-  <script type="module" src="js/app.js?v=3"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

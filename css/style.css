@@ -117,6 +117,7 @@ textarea.input { resize: vertical; }
 .bt-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .bt-stats b { color: var(--text); font-size: 19px; margin-left: 3px; font-weight: 800; }
 .bt-stats b.hl { color: var(--accent); }
+.bt-stats b.price { color: #7a5a00; }
 .bt-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .board-note { text-align: center; font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
 
@@ -230,7 +231,10 @@ textarea.input { resize: vertical; }
 /* ===== 쿠지 뜯기 (실물 쿠지권) ===== */
 :root { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); --fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .55' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .2 0 0 0 0 .12 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"); }
 
+#view-draw { position: relative; }
 .draw-guide { text-align: center; font-weight: 600; margin: 8px 0 22px; min-height: 1.5em; }
+.sound-btn { position: absolute; top: 0; right: 0; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+@media (max-width: 680px) { .sound-btn { position: static; display: block; margin: 0 0 6px auto; } }
 .ticket-wrap { display: flex; justify-content: center; padding-top: 10px; }
 .tk { --tk: #1f6fc6; --p: 0; position: relative; width: min(300px, 82vw); aspect-ratio: 300 / 400; perspective: 1400px; user-select: none; -webkit-user-select: none; animation: ticketIn .35s ease-out; }
 @keyframes ticketIn { from { transform: scale(.85) translateY(10px); opacity: 0; } }
@@ -255,9 +259,15 @@ textarea.input { resize: vertical; }
 
 /* 넘기는 겉면 */
 .tk-cover { position: absolute; inset: 0; transform-origin: 0 50%; transform-style: preserve-3d; touch-action: none; cursor: grab; outline: none;
-  transform: rotateY(calc(var(--p) * -1.78deg)); transition: transform .35s cubic-bezier(.3,.7,.3,1); }
-.tk.dragging .tk-cover { transition: none; cursor: grabbing; }
-.tk.peeled .tk-cover { transform: rotateY(-182deg) translateX(30px); opacity: 0; pointer-events: none; transition: transform .6s ease-in, opacity .35s ease .35s; }
+  --jx: 0px; --jy: 0px; --jr: 0deg;
+  transform: rotateY(calc(var(--p) * -1.78deg)) translate(var(--jx), var(--jy)) rotateZ(var(--jr));
+  transition: transform 90ms cubic-bezier(.2,1.9,.4,1); } /* 한 칸씩 툭툭 걸리는 움직임 */
+.tk.dragging .tk-cover { cursor: grabbing; }
+.tk.tearing .tkc-front, .tk.tearing .tkc-back { clip-path: var(--rag); }
+.tk.peeled .tk-cover { transform: rotateY(-195deg) translate(50px, 40px) rotateZ(-9deg); opacity: 0; pointer-events: none; transition: transform .3s cubic-bezier(.55,0,.9,.45), opacity .18s ease .16s; }
+.tk.peeled .tk-base { animation: tkJolt .25s ease-out; }
+@keyframes tkJolt { 20% { transform: translate(-3px, 1px) rotate(-.6deg); } 50% { transform: translate(2px, -1px) rotate(.4deg); } }
+.tk-crumb { position: absolute; z-index: 5; pointer-events: none; border-radius: 1px; }
 .tkc-front, .tkc-back { position: absolute; inset: 0; border-radius: 3px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
 .tkc-front { color: #fbf7ee; background: var(--grain), var(--fiber); background-color: color-mix(in srgb, var(--tk) 82%, #7d6a52); box-shadow: inset 0 0 0 1px rgba(0,0,0,.14), inset 0 0 18px rgba(60,40,20,.18), 0 2px 3px rgba(0,0,0,.18), 0 8px 18px rgba(0,0,0,.14); }
 .tkc-back { transform: rotateY(180deg); background: var(--grain), var(--fiber); background-color: #c9a87c; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), inset 0 0 22px rgba(70,45,20,.28); }
@@ -272,7 +282,7 @@ textarea.input { resize: vertical; }
 .tkc-burst small { font-size: 8px; font-weight: 700; }
 .tkc-burst b { font-size: 15px; font-family: ui-monospace, Menlo, monospace; letter-spacing: .04em; margin: 1px 0; }
 .tkc-price { display: flex; flex-direction: column; font-weight: 900; line-height: 1.15; }
-.tkc-price b { font-size: 20px; }
+.tkc-price b { font-size: 15px; white-space: nowrap; }
 .tkc-price span { font-size: 11px; font-family: ui-monospace, Menlo, monospace; opacity: .9; }
 .tkc-barcode { background: #f3ede0; padding: 5px 7px 3px; border-radius: 2px; }
 .tkc-bars { height: 30px; }

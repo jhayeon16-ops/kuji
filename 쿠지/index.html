@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>이치방쿠지</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="logo" href="./"><span class="logo-mark">KUJI</span><span class="logo-text">이치방쿠지</span></a>
+      <nav class="nav">
+        <button class="nav-btn active" type="button" data-nav="board">쿠지판</button>
+        <button class="nav-btn" type="button" data-nav="inventory">보관함</button>
+        <a class="nav-btn" id="nav-admin" href="admin.html" hidden>관리자</a>
+      </nav>
+      <div class="user-area">
+        <span class="coin-chip" id="coin-chip" hidden></span>
+        <button class="btn btn-ghost btn-sm" type="button" id="btn-name" hidden></button>
+        <button class="btn btn-primary btn-sm" type="button" id="btn-login">로그인</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="btn-logout" hidden>로그아웃</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="pending-banner" class="notice" hidden></div>
+
+    <!-- 1. 쿠지판 -->
+    <section id="view-board" class="view">
+      <div id="kuji-tabs" class="kuji-tabs"></div>
+      <div id="board"><div class="empty">불러오는 중...</div></div>
+    </section>
+
+    <!-- 2. 쿠지 통 -->
+    <section id="view-box" class="view" hidden>
+      <div class="box-head">
+        <button class="btn btn-ghost btn-sm" type="button" data-nav="board">쿠지판으로</button>
+        <div class="box-count">통 안의 쿠지 <b id="box-count">0</b>장</div>
+      </div>
+      <p class="box-hint">통 안에서 마음에 드는 종이를 하나 골라 눌러주세요.</p>
+      <div class="kuji-box">
+        <div class="box-rim">
+          <div class="box-inner" id="box-inner"></div>
+        </div>
+        <div class="box-front"><span id="box-label">KUJI</span></div>
+      </div>
+    </section>
+
+    <!-- 3. 쿠지 뜯기 + 4. 결과 -->
+    <section id="view-draw" class="view" hidden>
+      <p class="draw-guide" id="draw-guide">종이 윗부분의 점선을 따라 왼쪽에서 오른쪽으로 끌어서 뜯어주세요.</p>
+      <div class="ticket-wrap">
+        <div class="ticket" id="ticket">
+          <div class="ticket-strip" id="ticket-strip" role="slider" aria-label="쿠지 뜯기" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="strip-face strip-attached"><span>이쪽부터 뜯어주세요 &rarr;</span></div>
+            <div class="strip-face strip-torn"><span>이쪽부터 뜯어주세요 &rarr;</span></div>
+          </div>
+          <div class="ticket-body">
+            <div class="ticket-inside" id="ticket-inside"></div>
+            <div class="ticket-flap">
+              <div class="flap-front">
+                <div class="flap-logo">KUJI</div>
+                <div class="flap-no" id="ticket-no"></div>
+                <div class="flap-note">끝까지 뜯기 전까지는 결과가 보이지 않습니다</div>
+              </div>
+              <div class="flap-back"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tear-meter"><span id="tear-bar"></span></div>
+      <div class="draw-actions" id="draw-actions">
+        <button class="btn btn-ghost btn-sm" type="button" id="btn-later">나중에 개봉하기</button>
+      </div>
+      <div id="result" class="result" hidden></div>
+    </section>
+
+    <!-- 보관함 -->
+    <section id="view-inventory" class="view" hidden>
+      <div id="inventory"></div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

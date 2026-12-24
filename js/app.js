@@ -10,7 +10,7 @@ import {
 
 const $ = (s, r = document) => r.querySelector(s);
 // 실제 쿠지권 색상 (통 안의 종이 색 = 뽑은 쿠지권 색)
-const TINTS = ["#b8a56a", "#1f6fc6", "#6a2d93", "#c8364b", "#2b8c62"];
+const TINTS = ["#087BA8", "#A89B69"];
 
 const state = {
   user: null, userData: null, admin: false,

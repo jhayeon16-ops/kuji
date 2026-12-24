@@ -1,0 +1,67 @@
+/* 쿠지 티켓 상세 명세 적용 (style.css 뒤에 불러옵니다) */
+.tk { width: min(480px, 94vw); aspect-ratio: 2 / 1; container-type: inline-size; }
+.tear-meter { width: min(480px, 94vw); }
+#view-draw { overflow-x: clip; }
+.ticket-wrap { filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)) drop-shadow(0 7px 12px rgba(0,0,0,.14)); }
+.ticket-wrap:has(.tk.dragging) { animation: paperSway .22s ease-in-out infinite alternate; }
+@keyframes paperSway { from { transform: rotate(-.35deg); } to { transform: rotate(.35deg); } }
+
+/* 직각 모서리, 무광, 미세하게 불규칙한 가장자리 */
+.tk-base, .tkc-front, .tkc-back {
+  border-radius: 0; box-shadow: none; background: var(--grain), var(--fiber); background-color: var(--tk);
+  clip-path: polygon(0 .5%, 18% 0, 37% .4%, 58% 0, 79% .5%, 100% 0, 99.8% 34%, 100% 67%, 99.7% 100%, 76% 99.5%, 52% 100%, 29% 99.4%, 0 100%, .25% 62%, 0 31%);
+}
+/* 가운데 접힘: 살짝 솟은 밝은 면 + 옅은 그림자 */
+.tk-base::after, .tkc-front::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 7px); width: 14px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.14) 40%, rgba(0,0,0,.2) 52%, rgba(0,0,0,.07) 65%, transparent);
+}
+
+/* ---------- 앞면: 상단 16% / 중앙 51% / 하단 33% ---------- */
+.tkc-front { color: #fdfaf0; }
+.tkc-main, .tkc-row { display: contents; }
+.tkc-title { position: absolute; left: 4%; top: 5%; font-size: 2.5cqw; }
+.tkc-warn { position: absolute; left: 23%; right: 17%; top: 5.5%; font-size: 2cqw; font-weight: 600; }
+.tkc-front::before { content: "?상"; position: absolute; left: 5%; top: 23%; font-size: 15cqw; font-weight: 900; line-height: 1.1; letter-spacing: -.04em; }
+.tkc-name { position: absolute; left: 34%; right: 17%; top: 22%; font-size: 3.8cqw; -webkit-line-clamp: 2; }
+.tkc-burst { position: absolute; left: 34%; top: 43%; width: 11cqw; height: 11cqw; }
+.tkc-burst small { font-size: 1.3cqw; }
+.tkc-burst b { font-size: 2.6cqw; }
+.tkc-price { position: absolute; left: 48%; top: 48%; }
+.tkc-price b { font-size: 3.2cqw; }
+.tkc-price span { font-size: 2.2cqw; }
+
+/* 점선 절취선과 눌림 자국 */
+.tkc-perf { inset: auto 0; top: 66.7%; height: 0; border: 0; border-top: 1px dashed rgba(255,255,255,.85); border-radius: 0; box-shadow: 0 -1px 0 rgba(0,0,0,.22), 0 2px 2px rgba(255,255,255,.14); }
+.tkc-perf::before { content: "◀ 절취선"; position: absolute; left: 4%; bottom: 3px; font-size: 1.9cqw; font-weight: 700; }
+.tk-cover:focus-visible .tkc-perf { border-top-style: solid; }
+
+/* 하단: 바코드와 브랜드 */
+.tkc-barcode { position: absolute; left: 4%; bottom: 4%; width: 42%; padding: .7cqw 1.2cqw .3cqw; border-radius: 0; }
+.tkc-bars { height: 6.5cqw; }
+.tkc-barcode span { font-size: 1.9cqw; }
+.tkc-side { position: absolute; left: 54%; bottom: 9%; top: auto; right: auto; writing-mode: horizontal-tb; transform: none; font-size: 2.6cqw; }
+
+/* 오른쪽 넘기기 손잡이 */
+.tkc-grip-col { right: 2%; width: 13%; gap: 1.2cqw; font-size: 2cqw; }
+.tkc-grip { width: 10cqw; height: 10cqw; }
+.tkc-arrow { width: 5cqw; height: 4.2cqw; background: var(--tk); }
+
+/* ---------- 뒷면 (넘어가는 동안 보임) ---------- */
+.tkc-back { color: #fdfaf0; }
+.tkc-back::after { content: "당첨 내용은 안쪽에서 확인하세요\A KUJI SHOP"; white-space: pre; position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 3cqw; font-weight: 800; line-height: 2.2; }
+
+/* ---------- 펼친 안쪽 (결과) ---------- */
+.tk-tear { inset: 3% 2.5%; }
+.tk-inside { inset: 6% 4.5%; }
+.tki-head { display: flex; align-items: center; justify-content: center; gap: 2cqw; padding: 1.2cqw; }
+.tki-head b { font-size: 3cqw; }
+.tki-head span { font-size: 1.8cqw; }
+.tki-band { flex-direction: row; align-items: center; justify-content: center; gap: 4cqw; padding: 0 3cqw; min-height: 0; }
+.tki-grade b { font-size: 18cqw; }
+.tki-grade small { font-size: 5cqw; }
+.tki-prize { margin: 0; font-size: 4.2cqw; }
+.tki-wait { font-size: 2.5cqw; }
+.tki-note { font-size: 2cqw; padding: .5cqw; }
+.tki-code { padding: 1cqw 2cqw; font-size: 1.8cqw; }
+.tki-code b { font-size: 2.4cqw; padding: .3cqw 1.2cqw; }
